@@ -9,6 +9,38 @@ def _rlocation(f):
         return f.short_path[3:]
     return "_main/" + f.short_path
 
+def _prefixed_runfiles(ctx, rf, prefix):
+    """Re-roots runfiles `rf` below `prefix` so they can't collide with other targets' runfiles."""
+    root_symlinks = {}
+    links = []
+    for f in rf.files.to_list():
+        path = prefix + "/" + _rlocation(f)
+        if f.is_symlink:
+            # Unresolved symlinks can't be re-rooted directly; copy the link itself.
+            link = ctx.actions.declare_symlink("{}.links/{}".format(ctx.label.name, len(root_symlinks)))
+
+            # As an alternative to the shell, we could use `rsync --links` or `cp --no-dereference` from coretutils (via bazel_lib).
+            ctx.actions.run_shell(
+                inputs = [f],
+                outputs = [link],
+                command = 'ln -s "$(readlink "$1")" "$2"',
+                arguments = [f.path, link.path],
+            )
+            links.append(link)
+            f = link
+        root_symlinks[path] = f
+    for e in rf.symlinks.to_list():
+        root_symlinks["{}/_main/{}".format(prefix, e.path)] = e.target_file
+    for e in rf.root_symlinks.to_list():
+        root_symlinks["{}/{}".format(prefix, e.path)] = e.target_file
+    empty_names = rf.empty_filenames.to_list()
+    if empty_names:
+        empty = ctx.actions.declare_file(ctx.label.name + ".empty")
+        ctx.actions.write(empty, "")
+        for n in empty_names:
+            root_symlinks["{}/_main/{}".format(prefix, n)] = empty
+    return ctx.runfiles(files = links, root_symlinks = root_symlinks)
+
 def _rsync_deploy_impl(ctx):
     binary = ctx.attr.binary[0]
     exe = binary[DefaultInfo].files_to_run.executable
@@ -16,6 +48,8 @@ def _rsync_deploy_impl(ctx):
         for c in ["'", "\"", "$", "`", "\\"]:
             if c in v:
                 fail("character {} is not supported in dest/host".format(c))
+
+    deploy_target_prefix = "_rsync_deploy/{}/{}".format(ctx.label.package, ctx.label.name)
 
     launcher = ctx.actions.declare_file(ctx.label.name)
     ctx.actions.expand_template(
@@ -27,13 +61,14 @@ def _rsync_deploy_impl(ctx):
             "@DEST@": ctx.attr.dest,
             "@BIN@": _rlocation(exe),
             "@LABEL@": str(binary.label).replace("@@//", "//"),
+            "@PREFIX@": deploy_target_prefix,
             "@RSYNC@": _rlocation(ctx.executable._rsync),
         },
     )
     return DefaultInfo(
         executable = launcher,
         runfiles = ctx.runfiles().merge_all([
-            binary[DefaultInfo].default_runfiles,
+            _prefixed_runfiles(ctx, binary[DefaultInfo].default_runfiles, deploy_target_prefix),
             ctx.attr._rsync[DefaultInfo].default_runfiles,
         ]),
     )

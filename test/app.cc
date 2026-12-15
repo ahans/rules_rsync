@@ -24,6 +24,10 @@ int main(int argc, char** argv) {
 
     std::cout << "Hello from C++!\n";
     std::ifstream in{path};
+    if (!in) {
+        std::cerr << "Could not open text file\n";
+        return 1;
+    }
     std::cout << "test/hello.txt:\n";
     std::cout << in.rdbuf();
 

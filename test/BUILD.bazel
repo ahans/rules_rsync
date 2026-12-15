@@ -97,3 +97,12 @@ sh_test(
         ":app_py_deploy",
     ],
 )
+
+sh_test(
+    name = "rsync_deploy_prefix_test",
+    srcs = ["rsync_deploy_prefix_test.sh"],
+    data = [
+        ":app_py_aarch64_deploy",
+        ":app_py_deploy",
+    ],
+)
