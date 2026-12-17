@@ -37,13 +37,8 @@ rsync="$runfiles/$rsync_rlocation"
 # Deploy the binary's runfiles. _repo_mapping is excluded so that --delete doesn't remove the copy
 # deployed below on every run.
 "$rsync" --recursive --times --links --copy-unsafe-links \
-    --exclude=/_repo_mapping --mkpath --delete "$@" \
+    --mkpath --delete "$@" \
     "$runfiles/$prefix/" "$dst_path/$bin_name.runfiles/"
-
-# The repo mapping is generated for the root of the runfiles tree.
-if [[ -e "$runfiles/_repo_mapping" ]]; then
-    "$rsync" --times --copy-links "$@" "$runfiles/_repo_mapping" "$dst_path/$bin_name.runfiles/_repo_mapping"
-fi
 
 # Deploy the launcher living next to the `.runfiles`.
 "$rsync" --times --copy-links "$@" "$runfiles/$prefix/$binary" "$dst_path/$bin_name"

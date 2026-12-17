@@ -9,7 +9,7 @@ def _rlocation(f):
         return f.short_path[3:]
     return "_main/" + f.short_path
 
-def _prefixed_runfiles(ctx, rf, prefix):
+def _prefixed_runfiles(ctx, rf, exe_info, prefix):
     """Re-roots runfiles `rf` below `prefix` so they can't collide with other targets' runfiles."""
     root_symlinks = {}
     links = []
@@ -23,7 +23,7 @@ def _prefixed_runfiles(ctx, rf, prefix):
             ctx.actions.run_shell(
                 inputs = [f],
                 outputs = [link],
-                command = 'ln -s "$(readlink "$1")" "$2"',
+                command = 'ln -s -- "$(readlink "$1")" "$2"',
                 arguments = [f.path, link.path],
             )
             links.append(link)
@@ -39,11 +39,15 @@ def _prefixed_runfiles(ctx, rf, prefix):
         ctx.actions.write(empty, "")
         for n in empty_names:
             root_symlinks["{}/_main/{}".format(prefix, n)] = empty
+    mapping = exe_info.repo_mapping_manifest
+    if mapping:
+        root_symlinks[prefix + "/_repo_mapping"] = mapping
     return ctx.runfiles(files = links, root_symlinks = root_symlinks)
 
 def _rsync_deploy_impl(ctx):
     binary = ctx.attr.binary[0]
-    exe = binary[DefaultInfo].files_to_run.executable
+    exe_info = binary[DefaultInfo].files_to_run
+    exe = exe_info.executable
     for v in [ctx.attr.host, ctx.attr.dest]:
         for c in ["'", "\"", "$", "`", "\\"]:
             if c in v:
@@ -68,7 +72,7 @@ def _rsync_deploy_impl(ctx):
     return DefaultInfo(
         executable = launcher,
         runfiles = ctx.runfiles().merge_all([
-            _prefixed_runfiles(ctx, binary[DefaultInfo].default_runfiles, deploy_target_prefix),
+            _prefixed_runfiles(ctx, binary[DefaultInfo].default_runfiles, exe_info, deploy_target_prefix),
             ctx.attr._rsync[DefaultInfo].default_runfiles,
         ]),
     )

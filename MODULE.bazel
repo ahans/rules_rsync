@@ -32,3 +32,9 @@ pip.parse(
     ],
 )
 use_repo(pip, "rules_rsync_pypi")
+
+bazel_dep(name = "resources", version = "0.0.0", dev_dependency = True)
+local_path_override(
+    module_name = "resources",
+    path = "test/resources_repo",
+)

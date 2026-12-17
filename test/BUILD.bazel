@@ -25,6 +25,7 @@ py_binary(
     srcs = ["app.py"],
     data = [
         "hello.txt",
+        "@resources//:hello.txt",
     ],
     main = "app.py",
     deps = [
