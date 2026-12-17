@@ -25,6 +25,7 @@ py_binary(
     srcs = ["app.py"],
     data = [
         "hello.txt",
+        "@resources//:hello.txt",
     ],
     main = "app.py",
     deps = [
@@ -94,6 +95,15 @@ sh_test(
     ],
     data = [
         "app_py_expected_output.txt",
+        ":app_py_deploy",
+    ],
+)
+
+sh_test(
+    name = "rsync_deploy_prefix_test",
+    srcs = ["rsync_deploy_prefix_test.sh"],
+    data = [
+        ":app_py_aarch64_deploy",
         ":app_py_deploy",
     ],
 )

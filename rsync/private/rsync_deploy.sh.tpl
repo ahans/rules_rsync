@@ -2,13 +2,14 @@
 set -euo pipefail
 
 fail() {
-    echo "error: $1"
+    echo "error: $1" >&2
     exit 1
 }
 
 rsync_rlocation="@RSYNC@"
 binary="@BIN@"
 label="@LABEL@"
+prefix="@PREFIX@"
 host="${RSYNC_DEPLOY_HOST:-@HOST@}"
 dest="${RSYNC_DEPLOY_DEST:-@DEST@}"
 
@@ -33,13 +34,13 @@ fi
 
 rsync="$runfiles/$rsync_rlocation"
 
-# Deploy runfiles tree, excluding /MANIFEST (has absolute paths from build host) and the host-built rsync
+# Deploy the binary's runfiles. _repo_mapping is excluded so that --delete doesn't remove the copy
+# deployed below on every run.
 "$rsync" --recursive --times --links --copy-unsafe-links \
-    --exclude=/MANIFEST --exclude="/${rsync_rlocation%%/*}/" \
     --mkpath --delete "$@" \
-    "$runfiles/" "$dst_path/$bin_name.runfiles/"
+    "$runfiles/$prefix/" "$dst_path/$bin_name.runfiles/"
 
-# Deploy the launcher living next to the `.runfiles`
-"$rsync" --times --copy-links "$@" "$runfiles/$binary" "$dst_path/$bin_name"
+# Deploy the launcher living next to the `.runfiles`.
+"$rsync" --times --copy-links "$@" "$runfiles/$prefix/$binary" "$dst_path/$bin_name"
 
 echo "Deployed $label to $dst_path."
