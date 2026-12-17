@@ -6,7 +6,6 @@ visibility(["//rsync/..."])
 
 def _rsync_run_impl(ctx):
     info = ctx.attr.deploy[RsyncDeployInfo]
-
     launcher = ctx.actions.declare_file(ctx.label.name)
     ctx.actions.expand_template(
         template = ctx.file._template,

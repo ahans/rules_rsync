@@ -15,14 +15,12 @@ else
     exit 2
 fi
 
-# Keep stdout clean for the deployed binary
 RUNFILES_DIR="$runfiles" "$runfiles/$deploy" >&2
 
 if [[ -z "$host" ]]; then
     exec "$dest/$bin_name" "$@"
 fi
 
-# Allocate a TTY when interactive so that Ctrl-C reaches the remote process
-ssh_opts=""
-[[ -t 0 ]] && ssh_opts="-t"
-exec ssh $ssh_opts "$host" "$(printf '%q ' "$dest/$bin_name" "$@")"
+ssh_opts=()
+[[ -t 0 ]] && ssh_opts=(-t)
+exec ssh "${ssh_opts[@]}" "$host" "$(printf '%q ' "$dest/$bin_name" "$@")"

@@ -20,14 +20,14 @@ rsync_deploy(
     binary = ":app_cc",
 )
 
-rsync_deploy_and_run(
-    name = "app_cc_macro",
-    binary = ":app_cc",
-)
-
 rsync_run(
     name = "app_cc_run",
     deploy = ":app_cc_deploy",
+)
+
+rsync_deploy_and_run(
+    name = "app_cc_macro",
+    binary = ":app_cc",
 )
 
 py_binary(
@@ -35,6 +35,7 @@ py_binary(
     srcs = ["app.py"],
     data = [
         "hello.txt",
+        "@resources//:hello.txt",
     ],
     main = "app.py",
     deps = [
@@ -52,11 +53,6 @@ rsync_deploy(
 rsync_deploy(
     name = "app_py_deploy",
     binary = ":app_py",
-)
-
-rsync_run(
-    name = "app_py_run",
-    deploy = ":app_py_deploy",
 )
 
 platform(
@@ -100,16 +96,16 @@ sh_test(
 )
 
 sh_test(
-    name = "rsync_deploy_app_py_test",
-    srcs = ["rsync_deploy_test.sh"],
+    name = "rsync_run_app_cc_test",
+    srcs = ["rsync_run_test.sh"],
     args = [
-        "test/app_py_deploy",
-        "app_py",
-        "test/app_py_expected_output.txt",
+        "test/app_cc_run",
+        "app_cc",
+        "test/app_cc_expected_output.txt",
     ],
     data = [
-        "app_py_expected_output.txt",
-        ":app_py_deploy",
+        "app_cc_expected_output.txt",
+        ":app_cc_run",
     ],
 )
 
@@ -128,29 +124,24 @@ sh_test(
 )
 
 sh_test(
-    name = "rsync_run_app_cc_test",
-    srcs = ["rsync_run_test.sh"],
+    name = "rsync_deploy_app_py_test",
+    srcs = ["rsync_deploy_test.sh"],
     args = [
-        "test/app_cc_run",
-        "app_cc",
-        "test/app_cc_expected_output.txt",
-    ],
-    data = [
-        "app_cc_expected_output.txt",
-        ":app_cc_run",
-    ],
-)
-
-sh_test(
-    name = "rsync_run_app_py_test",
-    srcs = ["rsync_run_test.sh"],
-    args = [
-        "test/app_py_run",
+        "test/app_py_deploy",
         "app_py",
         "test/app_py_expected_output.txt",
     ],
     data = [
         "app_py_expected_output.txt",
-        ":app_py_run",
+        ":app_py_deploy",
+    ],
+)
+
+sh_test(
+    name = "rsync_deploy_prefix_test",
+    srcs = ["rsync_deploy_prefix_test.sh"],
+    data = [
+        ":app_py_aarch64_deploy",
+        ":app_py_deploy",
     ],
 )

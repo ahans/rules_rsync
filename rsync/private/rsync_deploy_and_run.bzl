@@ -6,14 +6,15 @@ load("//rsync/private:rsync_run.bzl", "rsync_run")
 visibility(["//rsync/..."])
 
 def _rsync_deploy_and_run_impl(name, visibility, **kwargs):
+    deploy_name = name + "_deploy"
     rsync_deploy(
-        name = name + "_deploy",
+        name = deploy_name,
         visibility = visibility,
         **kwargs
     )
     rsync_run(
         name = name + "_run",
-        deploy = ":" + name + "_deploy",
+        deploy = ":" + deploy_name,
         visibility = visibility,
     )
 
