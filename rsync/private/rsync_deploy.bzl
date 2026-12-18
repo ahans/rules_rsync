@@ -1,20 +1,25 @@
 """Implementation of rsync_deploy rule."""
 
+load("//rsync/private:rlocation.bzl", "rlocation")
 load("//rsync/private:transition.bzl", "platform_transition")
 
 visibility(["//rsync/..."])
 
-def _rlocation(f):
-    if f.short_path.startswith("../"):  # external repo
-        return f.short_path[3:]
-    return "_main/" + f.short_path
+RsyncDeployInfo = provider(
+    doc = "Where an rsync_deploy target deploys to (defaults; env variables may override them at runtime).",
+    fields = {
+        "host": "Default destination host (empty: local deployment).",
+        "dest": "Default destination directory.",
+        "bin_name": "File name of the deployed binary inside dest.",
+    },
+)
 
 def _prefixed_runfiles(ctx, rf, exe_info, prefix):
     """Re-roots runfiles `rf` below `prefix` so they can't collide with other targets' runfiles."""
     root_symlinks = {}
     links = []
     for f in rf.files.to_list():
-        path = prefix + "/" + _rlocation(f)
+        path = prefix + "/" + rlocation(f)
         if f.is_symlink:
             # Unresolved symlinks can't be re-rooted directly; copy the link itself.
             link = ctx.actions.declare_symlink("{}.links/{}".format(ctx.label.name, len(root_symlinks)))
@@ -48,10 +53,15 @@ def _rsync_deploy_impl(ctx):
     binary = ctx.attr.binary[0]
     exe_info = binary[DefaultInfo].files_to_run
     exe = exe_info.executable
+
+    # Same characters as the runtime check for RSYNC_DEPLOY_HOST/DEST in rsync_deploy.sh.tpl.
+    # Here they'd also break the generated script, which embeds host/dest in double quotes.
     for v in [ctx.attr.host, ctx.attr.dest]:
         for c in ["'", "\"", "$", "`", "\\"]:
             if c in v:
                 fail("character {} is not supported in dest/host".format(c))
+    if ctx.attr.dest.startswith("~"):
+        fail("dest must not start with '~' (it is not expanded); use a path relative to the remote user's home or an absolute path")
 
     deploy_target_prefix = "_rsync_deploy/{}/{}".format(ctx.label.package, ctx.label.name)
 
@@ -63,19 +73,26 @@ def _rsync_deploy_impl(ctx):
         substitutions = {
             "@HOST@": ctx.attr.host,
             "@DEST@": ctx.attr.dest,
-            "@BIN@": _rlocation(exe),
+            "@BIN@": rlocation(exe),
             "@LABEL@": str(binary.label).replace("@@//", "//"),
             "@PREFIX@": deploy_target_prefix,
-            "@RSYNC@": _rlocation(ctx.executable._rsync),
+            "@RSYNC@": rlocation(ctx.executable._rsync),
         },
     )
-    return DefaultInfo(
-        executable = launcher,
-        runfiles = ctx.runfiles().merge_all([
-            _prefixed_runfiles(ctx, binary[DefaultInfo].default_runfiles, exe_info, deploy_target_prefix),
-            ctx.attr._rsync[DefaultInfo].default_runfiles,
-        ]),
-    )
+    return [
+        DefaultInfo(
+            executable = launcher,
+            runfiles = ctx.runfiles().merge_all([
+                _prefixed_runfiles(ctx, binary[DefaultInfo].default_runfiles, exe_info, deploy_target_prefix),
+                ctx.attr._rsync[DefaultInfo].default_runfiles,
+            ]),
+        ),
+        RsyncDeployInfo(
+            host = ctx.attr.host,
+            dest = ctx.attr.dest,
+            bin_name = exe.basename,
+        ),
+    ]
 
 rsync_deploy = rule(
     implementation = _rsync_deploy_impl,
