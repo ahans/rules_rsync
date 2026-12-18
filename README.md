@@ -1,5 +1,7 @@
 # rules_rsync
 
+[![CI](https://github.com/ahans/rules_rsync/actions/workflows/main.yml/badge.svg)](https://github.com/ahans/rules_rsync/actions/workflows/main.yml)
+
 Simple ruleset to enable deployment via `rsync`.
 Also supports cross-platform deployment (if the repo's toolchains support it).
 
