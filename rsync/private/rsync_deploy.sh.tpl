@@ -13,10 +13,20 @@ prefix="@PREFIX@"
 host="${RSYNC_DEPLOY_HOST:-@HOST@}"
 dest="${RSYNC_DEPLOY_DEST:-@DEST@}"
 
+[[ $# -eq 0 ]] || fail "$label deploy target takes no arguments; pass rsync args via RSYNC_DEPLOY_ARGS"
+
+# Extra rsync args, word-split (simple args only, e.g. "-v --dry-run")
+[[ "${RSYNC_DEPLOY_ARGS:-}" != *$'\n'* ]] || fail "RSYNC_DEPLOY_ARGS must not contain newlines"
+read -r -a rsync_args <<< "${RSYNC_DEPLOY_ARGS:-}"
+
 [[ "$dest" != "" ]] || fail "either dest attribute or RSYNC_DEPLOY_DEST env variable need to be set"
 
 [[ ! "$dest" =~ [[:space:]] ]] || fail "destination path must not contain whitespace"
 [[ ! "$host" =~ [[:space:]] ]] || fail "host must not contain whitespace"
+# Same characters as the check for the host/dest attributes in rsync_deploy.bzl.
+[[ "$dest$host" != *[\'\"\$\`\\]* ]] || fail "characters ' \" \$ \` \\ are not supported in dest/host"
+[[ "$dest" != "~"* ]] || fail "destination path must not start with '~' (it is not expanded); use a path relative to the remote user's home or an absolute path"
+[[ -n "$host" || "$dest" == /* ]] || fail "destination path must be absolute for local deployment"
 
 bin_name=$(basename "$binary")
 dst_path="${host:+$host:}$dest"
@@ -34,13 +44,12 @@ fi
 
 rsync="$runfiles/$rsync_rlocation"
 
-# Deploy the binary's runfiles. _repo_mapping is excluded so that --delete doesn't remove the copy
-# deployed below on every run.
+# Deploy the binary's runfiles.
 "$rsync" --recursive --times --links --copy-unsafe-links \
-    --mkpath --delete "$@" \
+    --mkpath --delete ${rsync_args[@]+"${rsync_args[@]}"} \
     "$runfiles/$prefix/" "$dst_path/$bin_name.runfiles/"
 
 # Deploy the launcher living next to the `.runfiles`.
-"$rsync" --times --copy-links "$@" "$runfiles/$prefix/$binary" "$dst_path/$bin_name"
+"$rsync" --times --copy-links ${rsync_args[@]+"${rsync_args[@]}"} "$runfiles/$prefix/$binary" "$dst_path/$bin_name"
 
-echo "Deployed $label to $dst_path."
+echo "rsync of $label to $dst_path finished."

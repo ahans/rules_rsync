@@ -1,8 +1,9 @@
 load("@rules_cc//cc:defs.bzl", "cc_binary")
 load("@rules_python//python:defs.bzl", "py_binary")
 load("@rules_python//python/uv:lock.bzl", "lock")
+load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
 load("@rules_shell//shell:sh_test.bzl", "sh_test")
-load("//rsync:defs.bzl", "rsync_deploy")
+load("//rsync:defs.bzl", "rsync_deploy", "rsync_deploy_and_run", "rsync_run")
 
 cc_binary(
     name = "app_cc",
@@ -17,6 +18,17 @@ cc_binary(
 
 rsync_deploy(
     name = "app_cc_deploy",
+    binary = ":app_cc",
+)
+
+# rsync_run on top of an existing rsync_deploy target
+rsync_run(
+    name = "app_cc_deploy_run",
+    deploy = ":app_cc_deploy",
+)
+
+rsync_deploy_and_run(
+    name = "app_cc_rsync",
     binary = ":app_cc",
 )
 
@@ -45,12 +57,28 @@ rsync_deploy(
     binary = ":app_py",
 )
 
+rsync_deploy_and_run(
+    name = "app_py_rsync",
+    binary = ":app_py",
+)
+
 platform(
     name = "linux_aarch64",
     constraint_values = [
         "@platforms//os:linux",
         "@platforms//cpu:aarch64",
     ],
+)
+
+sh_binary(
+    name = "print_args",
+    srcs = ["print_args.sh"],
+)
+
+rsync_deploy_and_run(
+    name = "print_args_rsync",
+    binary = ":print_args",
+    binary_args = ["static"],
 )
 
 lock(
@@ -105,5 +133,63 @@ sh_test(
     data = [
         ":app_py_aarch64_deploy",
         ":app_py_deploy",
+    ],
+)
+
+sh_test(
+    name = "rsync_run_app_cc_test",
+    srcs = ["rsync_run_test.sh"],
+    args = [
+        "test/app_cc_rsync.run",
+        "app_cc",
+        "test/app_cc_expected_output.txt",
+    ],
+    data = [
+        "app_cc_expected_output.txt",
+        ":app_cc_rsync.run",
+    ],
+)
+
+sh_test(
+    name = "rsync_run_app_py_test",
+    srcs = ["rsync_run_test.sh"],
+    args = [
+        "test/app_py_rsync.run",
+        "app_py",
+        "test/app_py_expected_output.txt",
+    ],
+    data = [
+        "app_py_expected_output.txt",
+        ":app_py_rsync.run",
+    ],
+)
+
+sh_test(
+    name = "rsync_run_existing_deploy_test",
+    srcs = ["rsync_run_test.sh"],
+    args = [
+        "test/app_cc_deploy_run",
+        "app_cc",
+        "test/app_cc_expected_output.txt",
+    ],
+    data = [
+        "app_cc_expected_output.txt",
+        ":app_cc_deploy_run",
+    ],
+)
+
+sh_test(
+    name = "rsync_run_print_args_test",
+    srcs = ["rsync_run_test.sh"],
+    args = [
+        "test/print_args_rsync.run",
+        "print_args",
+        "test/print_args_expected_output.txt",
+        "'a b'",  # must arrive as one argument
+        "c",
+    ],
+    data = [
+        "print_args_expected_output.txt",
+        ":print_args_rsync.run",
     ],
 )
