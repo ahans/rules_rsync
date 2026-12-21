@@ -7,15 +7,16 @@ Also supports cross-platform deployment (if the repo's toolchains support it).
 
 ## Usage
 
-Add the following to `MODULE.bazel`:
+Add the following to `MODULE.bazel` (updated to use the commit hash you want):
 
 ```starlark
 bazel_dep(name = "rules_rsync", dev_dependency = True)
 
-git_override(
+archive_override(
     module_name = "rules_rsync",
-    commit = "<COMMIT-ID>", # put the commit ID you want (mostly latest)
-    remote = "https://github.com/ahans/rules_rsync.git",
+    urls = ["https://github.com/ahans/rules_rsync/archive/e17c8dbdbdac98f8ec15dad26aa0631899115004.tar.gz"],
+    strip_prefix = "rules_rsync-e17c8dbdbdac98f8ec15dad26aa0631899115004",
+    integrity = "sha256-<FILL_IN>",
 )
 ```
 
